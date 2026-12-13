@@ -20,8 +20,13 @@ function sellerSnapshot(settings) {
     pan: settings.pan || '',
     drugLicenseNo: settings.drugLicenseNo || '',
     phone: settings.phone || '',
+    altPhone: settings.altPhone || '',
     email: settings.email || '',
     stateCode: a.stateCode || '',
+    bankName: settings.bankName || '',
+    bankAccountNo: settings.bankAccountNo || '',
+    bankIfsc: settings.bankIfsc || '',
+    bankBranch: settings.bankBranch || '',
     logoDataUrl: settings.logoDataUrl || '',
   };
 }

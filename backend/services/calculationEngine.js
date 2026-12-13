@@ -72,11 +72,14 @@ function calculateItem(item, taxMode, taxSplit) {
   return {
     productName: String(item.productName || '').trim(),
     composition: String(item.composition || '').trim(),
+    manufacturer: String(item.manufacturer || '').trim(),
+    packing: String(item.packing || '').trim(),
     hsnCode: String(item.hsnCode || '').trim(),
     batchNumber: String(item.batchNumber || '').trim(),
     expiryDate: String(item.expiryDate || '').trim(),
     unit: String(item.unit || 'Unit').trim(),
     mrp: round2(toNum(item.mrp)),
+    ptr: round2(toNum(item.ptr)), // informational P.T.R (printed only)
     quantity,
     rate: round2(rate),
     discountType,

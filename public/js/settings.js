@@ -51,6 +51,10 @@
       drugLicenseNo: $('#drugLicenseNo').value.trim(),
       phone: $('#phone').value.trim(),
       email: $('#email').value.trim(),
+      bankName: $('#bankName').value.trim(),
+      bankAccountNo: $('#bankAccountNo').value.trim(),
+      bankIfsc: $('#bankIfsc').value.trim().toUpperCase(),
+      bankBranch: $('#bankBranch').value.trim(),
       address: {
         addressLine1: $('#addressLine1').value.trim(),
         addressLine2: $('#addressLine2').value.trim(),

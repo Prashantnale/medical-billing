@@ -22,6 +22,8 @@
   const fields = () => ({
     name: $('#med-name').value.trim(),
     composition: $('#med-composition').value.trim(),
+    manufacturer: $('#med-manufacturer').value.trim(),
+    packing: $('#med-pack').value.trim(),
     hsnCode: $('#med-hsn').value.trim(),
     mrp: $('#med-mrp').value,
     rate: $('#med-rate').value,
@@ -33,6 +35,8 @@
     editingId = med ? med._id : null;
     $('#med-name').value = med ? med.name : '';
     $('#med-composition').value = med ? (med.composition || '') : '';
+    $('#med-manufacturer').value = med ? (med.manufacturer || '') : '';
+    $('#med-pack').value = med ? (med.packing || '') : '';
     $('#med-hsn').value = med ? (med.hsnCode || '') : '';
     $('#med-mrp').value = med && med.mrp ? med.mrp : '';
     $('#med-rate').value = med && med.rate ? med.rate : '';
@@ -69,6 +73,8 @@
       info.className = 'min-w-0 flex-1';
       const bits = [
         m.composition,
+        m.manufacturer,
+        m.packing,
         m.hsnCode ? `HSN ${m.hsnCode}` : '',
         m.mrp ? `MRP ${m.mrp}` : '',
         m.rate ? `Rate ${m.rate}` : '',

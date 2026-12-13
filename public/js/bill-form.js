@@ -53,6 +53,12 @@
     const composition = makeInput(`${uid}-composition`, 'text', {
       placeholder: 'Salt / composition', maxlength: 200, value: prefill.composition || '',
     });
+    const manufacturer = makeInput(`${uid}-mfr`, 'text', {
+      placeholder: 'Mfr (printed on bill)', maxlength: 80, value: prefill.manufacturer || '',
+    });
+    const packing = makeInput(`${uid}-pack`, 'text', {
+      placeholder: 'e.g. 10 TAB', maxlength: 40, value: prefill.packing || '',
+    });
     const hsn = makeInput(`${uid}-hsn`, 'text', { placeholder: 'HSN', maxlength: 20, value: prefill.hsnCode || '' });
     const batch = makeInput(`${uid}-batch`, 'text', { placeholder: 'Batch no.', maxlength: 40, value: prefill.batchNumber || '' });
     const expiry = el('input', { id: `${uid}-expiry`, type: 'month', class: 'field-input' });
@@ -68,6 +74,10 @@
     const rate = makeInput(`${uid}-rate`, 'number', {
       placeholder: '0.00', min: '0', step: '0.01', inputmode: 'decimal', required: true,
       value: prefill.rate ?? '',
+    });
+    const ptr = makeInput(`${uid}-ptr`, 'number', {
+      placeholder: '= P.T.S', min: '0', step: '0.01', inputmode: 'decimal',
+      title: 'P.T.R printed on the bill (informational)', value: prefill.ptr ?? '',
     });
     const discType = el('select', { id: `${uid}-dtype`, class: 'field-input' },
       el('option', { value: 'percent' }, '%'),
@@ -98,15 +108,18 @@
         el('span', { class: 'text-xs font-bold text-slate-400', 'data-role': 'row-no' }, `Item ${container.children.length + 1}`),
         removeBtn),
       el('div', { class: 'item-grid grid grid-cols-2 gap-2.5 lg:grid-cols-12' },
-        field('Product Name *', name, 'lg:col-span-4'),
-        field('Composition', composition, 'lg:col-span-3'),
-        field('HSN', hsn, 'lg:col-span-1'),
+        field('Product Name *', name, 'lg:col-span-3'),
+        field('Composition', composition, 'lg:col-span-2'),
+        field('Manufacturer', manufacturer, 'lg:col-span-2'),
+        field('Pack', packing, 'lg:col-span-1'),
         field('Batch', batch, 'lg:col-span-1'),
         field('Expiry', expiry, 'lg:col-span-1'),
-        field('Unit', unit, 'lg:col-span-2'),
-        field('MRP', mrp, 'lg:col-span-2'),
+        field('HSN', hsn, 'lg:col-span-1'),
+        field('Unit', unit, 'lg:col-span-1'),
+        field('MRP', mrp, 'lg:col-span-1'),
         field('Quantity *', qty, 'lg:col-span-1'),
-        field('Rate *', rate, 'lg:col-span-2'),
+        field('Rate * (P.T.S)', rate, 'lg:col-span-1'),
+        field('P.T.R', ptr, 'lg:col-span-1'),
         field('Discount', el('div', { class: 'flex gap-1.5' }, discVal, discType), 'lg:col-span-2'),
         field('GST %', gst, 'lg:col-span-2'),
       ),
@@ -151,11 +164,14 @@
     return {
       productName: val('[id$="-name"]') || '',
       composition: val('[id$="-composition"]') || '',
+      manufacturer: val('[id$="-mfr"]') || '',
+      packing: val('[id$="-pack"]') || '',
       hsnCode: val('[id$="-hsn"]') || '',
       batchNumber: val('[id$="-batch"]') || '',
       expiryDate: expiry,
       unit: val('[id$="-unit"]') || 'Unit',
       mrp: val('[id$="-mrp"]') || 0,
+      ptr: val('[id$="-ptr"]') || 0,
       quantity: val('[id$="-qty"]'),
       rate: val('[id$="-rate"]'),
       discountType: val('[id$="-dtype"]') || 'percent',
@@ -197,6 +213,8 @@
       if (field) field.value = value;
     };
     set('composition', med.composition || '');
+    set('mfr', med.manufacturer || '');
+    set('pack', med.packing || '');
     set('hsn', med.hsnCode || '');
     set('mrp', med.mrp || '');
     if (med.rate) set('rate', med.rate); // default selling rate, editable per bill

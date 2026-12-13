@@ -2,7 +2,7 @@
 
 /* ==========================================================================
    Bill details page: A4/80mm preview toggle, print, cancel-with-audit.
-   PDF download is a plain link to /api/bills/:id/pdf?download=1.
+   PDF opens inline in a new tab via a plain link to /api/bills/:id/pdf.
    ========================================================================== */
 
 (() => {

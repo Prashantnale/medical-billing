@@ -13,6 +13,8 @@ const medicineSchema = new mongoose.Schema(
     // lowercase unique key so "pan-o" and "PAN-O" are the same medicine
     nameLower: { type: String, required: true, unique: true, trim: true, lowercase: true, maxlength: 140 },
     composition: { type: String, trim: true, maxlength: 200, default: '' },
+    manufacturer: { type: String, trim: true, maxlength: 80, default: '' }, // "Mfr" column on the invoice
+    packing: { type: String, trim: true, maxlength: 40, default: '' }, // "Pack" column on the invoice (e.g. "10 TAB")
     hsnCode: { type: String, trim: true, maxlength: 20, default: '' },
     mrp: { type: Number, min: 0, default: 0 },
     rate: { type: Number, min: 0, default: 0 }, // default selling rate, auto-filled on the bill form
@@ -34,6 +36,8 @@ medicineSchema.statics.upsertFromBillItem = async function upsertFromBillItem(it
         name,
         nameLower: name.toLowerCase(),
         composition: String(item.composition || '').trim(),
+        manufacturer: String(item.manufacturer || '').trim(),
+        packing: String(item.packing || '').trim(),
         hsnCode: String(item.hsnCode || '').trim(),
         mrp: Math.max(0, Number(item.mrp) || 0),
         rate: Math.max(0, Number(item.rate) || 0),

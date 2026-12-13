@@ -66,8 +66,8 @@
             el('div', { class: 'flex justify-end gap-1' },
               el('a', { href: viewUrl, class: 'rounded-lg p-2 text-slate-400 hover:bg-teal-50 hover:text-teal-700', 'aria-label': `View ${b.invoiceNumber}`, title: 'View / Print' },
                 el('i', { 'data-lucide': 'eye', class: 'h-4 w-4' })),
-              el('a', { href: `/api/bills/${b._id}/pdf?download=1`, class: 'rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700', 'aria-label': `Download PDF ${b.invoiceNumber}`, title: 'Download PDF' },
-                el('i', { 'data-lucide': 'file-down', class: 'h-4 w-4' })))),
+              el('a', { href: `/api/bills/${b._id}/pdf`, target: '_blank', rel: 'noopener', class: 'rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700', 'aria-label': `Open PDF ${b.invoiceNumber}`, title: 'Open PDF' },
+                el('i', { 'data-lucide': 'file-text', class: 'h-4 w-4' })))),
         );
         tbody.appendChild(tr);
       }

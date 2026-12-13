@@ -72,6 +72,32 @@
       </div>
     </section>
 
+    <!-- Bank details (printed on invoice footer) -->
+    <section class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-5">
+      <h2 class="mb-3 flex items-center gap-2 text-sm font-bold text-slate-700">
+        <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-teal-100 text-teal-700"><i data-lucide="landmark" class="h-3.5 w-3.5"></i></span>
+        Bank Details <span class="text-[10px] font-medium text-slate-400">(invoice footer var print hoto)</span>
+      </h2>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label for="bankName" class="field-label">Bank Name</label>
+          <input id="bankName" type="text" maxlength="60" placeholder="e.g. IDBI BANK" class="field-input" value="<%= settings.bankName || '' %>">
+        </div>
+        <div>
+          <label for="bankAccountNo" class="field-label">A/C Number</label>
+          <input id="bankAccountNo" type="text" maxlength="40" placeholder="Account number" class="field-input" value="<%= settings.bankAccountNo || '' %>">
+        </div>
+        <div>
+          <label for="bankIfsc" class="field-label">IFSC Code</label>
+          <input id="bankIfsc" type="text" maxlength="15" placeholder="e.g. IBKL0000520" class="field-input uppercase" value="<%= settings.bankIfsc || '' %>">
+        </div>
+        <div>
+          <label for="bankBranch" class="field-label">Branch</label>
+          <input id="bankBranch" type="text" maxlength="60" placeholder="e.g. BARAMATI" class="field-input" value="<%= settings.bankBranch || '' %>">
+        </div>
+      </div>
+    </section>
+
     <!-- Invoice numbering & defaults -->
     <section class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-5">
       <h2 class="mb-3 flex items-center gap-2 text-sm font-bold text-slate-700">

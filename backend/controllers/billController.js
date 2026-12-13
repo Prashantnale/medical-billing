@@ -61,15 +61,15 @@ const cancel = asyncHandler(async (req, res) => {
   res.json({ message: `Bill ${bill.invoiceNumber} cancelled`, bill });
 });
 
-/** GET /api/bills/:id/pdf - server-generated A4 PDF (inline or download). */
+/** GET /api/bills/:id/pdf - server-generated A4 PDF, always shown inline
+ *  (opens in a new tab via the UI; never triggers a direct download). */
 const pdf = asyncHandler(async (req, res) => {
   const bill = await Bill.findById(req.params.id).lean();
   if (!bill) throw new AppError('Bill not found', 404);
 
-  const disposition = req.query.download === '1' ? 'attachment' : 'inline';
   const filename = `${bill.invoiceNumber.replace(/[^\w.-]+/g, '_')}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `${disposition}; filename="${filename}"`);
+  res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
 
   const doc = pdfService.buildInvoicePdf(bill);
   doc.pipe(res);

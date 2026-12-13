@@ -14,7 +14,7 @@
       </button>
     </div>
 
-    <form id="medicine-form" novalidate class="grid grid-cols-2 gap-2.5 lg:grid-cols-7">
+    <form id="medicine-form" novalidate class="grid grid-cols-2 gap-2.5 lg:grid-cols-9">
       <div class="col-span-2 lg:col-span-2">
         <label for="med-name" class="field-label">Name *</label>
         <input id="med-name" type="text" maxlength="140" placeholder="e.g. PAN-O" class="field-input">
@@ -22,6 +22,14 @@
       <div class="lg:col-span-1">
         <label for="med-composition" class="field-label">Composition</label>
         <input id="med-composition" type="text" maxlength="200" placeholder="Salt" class="field-input">
+      </div>
+      <div class="lg:col-span-1">
+        <label for="med-manufacturer" class="field-label">Manufacturer</label>
+        <input id="med-manufacturer" type="text" maxlength="80" placeholder="Mfr" class="field-input">
+      </div>
+      <div class="lg:col-span-1">
+        <label for="med-pack" class="field-label">Pack</label>
+        <input id="med-pack" type="text" maxlength="40" placeholder="e.g. 10 TAB" class="field-input">
       </div>
       <div>
         <label for="med-hsn" class="field-label">HSN</label>

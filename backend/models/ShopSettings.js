@@ -36,6 +36,11 @@ const shopSettingsSchema = new mongoose.Schema(
     // Billing defaults
     defaultTaxMode: { type: String, enum: ['inclusive', 'exclusive'], default: 'exclusive' },
     defaultRoundOff: { type: Boolean, default: true },
+    // Bank details (printed on the invoice footer)
+    bankName: { type: String, trim: true, maxlength: 60, default: '' },
+    bankAccountNo: { type: String, trim: true, maxlength: 40, default: '' },
+    bankIfsc: { type: String, trim: true, uppercase: true, maxlength: 15, default: '' },
+    bankBranch: { type: String, trim: true, maxlength: 60, default: '' },
     // Invoice extras
     termsText: {
       type: String,

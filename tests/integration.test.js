@@ -144,6 +144,10 @@ describe('single-user billing app (integration)', () => {
         pan: 'ABCDE1234F',
         drugLicenseNo: 'MH-DL-2024-001',
         phone: '+91 9876543210',
+        bankName: 'IDBI BANK',
+        bankAccountNo: '052102000009867',
+        bankIfsc: 'ibkl0000520',
+        bankBranch: 'BARAMATI',
         address: { addressLine1: 'Shop 1', city: 'Pune', state: 'Maharashtra', stateCode: '27', pincode: '411001' },
         invoicePrefix: 'MB-',
         invoicePadding: 4,
@@ -152,9 +156,11 @@ describe('single-user billing app (integration)', () => {
     });
     assert.equal(res.status, 200);
     assert.equal(res.data.settings.businessName, 'Test Medical Store');
+    assert.equal(res.data.settings.bankName, 'IDBI BANK');
 
     const get = await call('GET', '/api/settings');
     assert.equal(get.data.settings.gstin, '27ABCDE1234F1Z5');
+    assert.equal(get.data.settings.bankIfsc, 'IBKL0000520'); // uppercased
   });
 
   test('invalid GSTIN in settings is rejected (422)', async () => {
@@ -172,7 +178,7 @@ describe('single-user billing app (integration)', () => {
         roundOffEnabled: true,
         customer: { name: 'Rahul Sharma', doctorName: 'Dr. Mehta' },
         items: [
-          { productName: 'Crocin 500', composition: 'Paracetamol', hsnCode: '3004', batchNumber: 'B12', expiryDate: '11/26', unit: 'Strip', mrp: 55, quantity: 10, rate: 50, discountType: 'percent', discountValue: 10, gstRate: 5 },
+          { productName: 'Crocin 500', composition: 'Paracetamol', manufacturer: 'GSK', packing: '10 TAB', hsnCode: '3004', batchNumber: 'B12', expiryDate: '11/26', unit: 'Strip', mrp: 55, ptr: 52, quantity: 10, rate: 50, discountType: 'percent', discountValue: 10, gstRate: 5 },
           { productName: 'Azithral 500', hsnCode: '3004', batchNumber: 'AZ9', expiryDate: '03/27', unit: 'Strip', mrp: 120, quantity: 3, rate: 100, gstRate: 12 },
         ],
         charges: [{ label: 'Delivery', amount: 20 }],
@@ -190,8 +196,13 @@ describe('single-user billing app (integration)', () => {
     // seller snapshot embedded
     assert.equal(bill.seller.businessName, 'Test Medical Store');
     assert.equal(bill.seller.gstin, '27ABCDE1234F1Z5');
+    assert.equal(bill.seller.bankName, 'IDBI BANK'); // bank footer snapshot
     // client-supplied totals would be ignored - items carry server values
     assert.equal(bill.items[0].taxableAmount, 450);
+    // Mfr / Pack / PTR snapshot columns (PTR never affects totals)
+    assert.equal(bill.items[0].manufacturer, 'GSK');
+    assert.equal(bill.items[0].packing, '10 TAB');
+    assert.equal(bill.items[0].ptr, 52);
   });
 
   test('duplicate invoice numbers are impossible: second bill gets MB-0002', async () => {
@@ -290,6 +301,8 @@ describe('single-user billing app (integration)', () => {
     assert.ok(names.includes('Crocin 500'));
     const crocin = res.data.medicines.find((m) => m.name === 'Crocin 500');
     assert.equal(crocin.composition, 'Paracetamol');
+    assert.equal(crocin.manufacturer, 'GSK'); // Mfr remembered from the bill
+    assert.equal(crocin.packing, '10 TAB');
     assert.equal(crocin.hsnCode, '3004');
     assert.equal(crocin.mrp, 55);
     assert.equal(crocin.rate, 50); // default selling rate remembered from the bill

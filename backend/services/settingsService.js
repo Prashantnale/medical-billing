@@ -16,6 +16,7 @@ async function getSettings() {
 async function updateSettings(patch) {
   const allowed = [
     'businessName', 'address', 'gstin', 'pan', 'drugLicenseNo', 'phone', 'altPhone', 'email',
+    'bankName', 'bankAccountNo', 'bankIfsc', 'bankBranch',
     'invoicePrefix', 'invoicePadding', 'nextInvoiceNumber', 'defaultTaxMode', 'defaultRoundOff',
     'termsText', 'thankYouText', 'logoDataUrl',
   ];

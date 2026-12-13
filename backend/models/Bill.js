@@ -8,11 +8,14 @@ const itemSchema = new mongoose.Schema(
   {
     productName: { type: String, required: true, trim: true, maxlength: 140 },
     composition: { type: String, trim: true, maxlength: 200, default: '' },
+    manufacturer: { type: String, trim: true, maxlength: 80, default: '' }, // "Mfr" column
+    packing: { type: String, trim: true, maxlength: 40, default: '' }, // "Pack" column (e.g. "10 TAB")
     hsnCode: { type: String, trim: true, maxlength: 20, default: '' },
     batchNumber: { type: String, trim: true, maxlength: 40, default: '' },
     expiryDate: { type: String, trim: true, maxlength: 10, default: '' }, // stored as MM/YY
     unit: { type: String, trim: true, maxlength: 20, default: 'Unit' },
     mrp: { type: Number, min: 0, default: 0 },
+    ptr: { type: Number, min: 0, default: 0 }, // informational P.T.R (printed only, never affects totals)
     quantity: { type: Number, required: true, min: 0.001, max: 1000000 },
     rate: { type: Number, required: true, min: 0 },
     discountType: { type: String, enum: ['percent', 'fixed'], default: 'percent' },
@@ -36,8 +39,14 @@ const sellerSnapshotSchema = new mongoose.Schema(
     pan: { type: String, default: '' },
     drugLicenseNo: { type: String, default: '' },
     phone: { type: String, default: '' },
+    altPhone: { type: String, default: '' },
     email: { type: String, default: '' },
     stateCode: { type: String, default: '' },
+    // bank footer snapshot
+    bankName: { type: String, default: '' },
+    bankAccountNo: { type: String, default: '' },
+    bankIfsc: { type: String, default: '' },
+    bankBranch: { type: String, default: '' },
     logoDataUrl: { type: String, default: '' },
   },
   { _id: false }

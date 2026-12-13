@@ -1,9 +1,10 @@
 <%
-  /** A4 invoice in the classic counter-billing format (matches the sample):
-   *  centered title, 3-column bordered header (shop | invoice | party),
-   *  items table with Com/HSN/Qty x Unit/.../%CGST/%SGST split columns,
-   *  tall items box, Remark totals row, GROSS/ADD/LESS/NET block,
-   *  amount-in-words bar and dashed footer line. */
+  /** GST invoice in the pharma counter-billing reference format:
+   *  3-column header (shop | title+logo | party), invoice meta strip,
+   *  16-column items table (S.No/Qty/Mfr/Pack/Product/Batch/Exp/HSN/MRP/
+   *  P.T.S/P.T.R/Disc/SGST/CGST/Amount/Net Amount), GST class summary
+   *  (5/12/18/28), payable box, Grand Total, amount in words, bank
+   *  details and authorised signatory. Mirrored by pdfService.js. */
 
   function inr(v) {
     const n = Number(v) || 0;
@@ -13,6 +14,8 @@
     const rest = i.slice(0, -3);
     return (neg ? '-' : '') + (rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last3 : last3) + '.' + d;
   }
+  const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
   const s = bill.seller || {};
   const c = bill.customer || {};
   const sum = bill.summary || {};
@@ -22,169 +25,294 @@
   const dateStr = isNaN(d)
     ? ''
     : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  const dueDateStr = dateStr; // reference prints the invoice date as the due date
 
-  const addrLine = (s.addressText || '').split('\n').filter(Boolean).join(', ');
+  const addrLines = (s.addressText || '').split('\n').filter(Boolean);
+  const shopPhones = [s.phone, s.altPhone].filter(Boolean).join(' / ');
+
   const wordsLine = (sum.amountInWords || '')
-    .toUpperCase()
-    .replace(/^RUPEES\s+/, 'Rs.')
-    .replace(/\s+ONLY$/, ' ONLY');
+    .replace(/^Rupees\s+/i, 'Rs. ')
+    .replace(/\s+Only$/i, ' only');
 
-  // GROSS/ADD/LESS reconciliation (exact): NET = GROSS + ADD - LESS = netAmount
-  const gross = sum.totalTaxable || 0;
-  const addAmt = Math.round(((sum.totalTax || 0) + (sum.additionalCharges || 0) + Math.max(sum.roundOff || 0, 0)) * 100) / 100;
-  const lessAmt = Math.round(Math.max(-(sum.roundOff || 0), 0) * 100) / 100;
+  const qtyStr = (v) => {
+    const n = Number(v) || 0;
+    return n % 1 === 0 ? String(n) : String(Math.round(n * 1000) / 1000);
+  };
+  const packOf = (it) => (String(it.packing || '').trim() || `1 ${(it.unit || '').trim()}`).trim();
+  const ptrOf = (it) => (Number(it.ptr) > 0 ? it.ptr : it.rate); // P.T.R: printed only, defaults to P.T.S
 
-  // filler height keeps the items box tall like the sample (page-filling layout)
-  const fillerH = Math.max(10, 132 - bill.items.length * 9);
+  // GST class summary - the four standard classes always print, any other
+  // rate used on the bill gets its own row so nothing disappears.
+  const STANDARD_CLASSES = [5, 12, 18, 28];
+  const classMap = new Map();
+  for (const it of bill.items || []) {
+    const rate = Number(it.gstRate) || 0;
+    const g = classMap.get(rate) || { taxable: 0, discount: 0, sgst: 0, cgst: 0, igst: 0 };
+    const base = (Number(it.quantity) || 0) * (Number(it.rate) || 0);
+    const disc = it.discountType === 'percent'
+      ? (base * (Number(it.discountValue) || 0)) / 100
+      : Math.min(Number(it.discountValue) || 0, base);
+    g.taxable += Number(it.taxableAmount) || 0;
+    g.discount += disc;
+    g.sgst += Number(it.sgstAmount) || 0;
+    g.cgst += Number(it.cgstAmount) || 0;
+    g.igst += Number(it.igstAmount) || 0;
+    classMap.set(rate, g);
+  }
+  const EMPTY_CLASS = { taxable: 0, discount: 0, sgst: 0, cgst: 0, igst: 0 };
+  const classRows = STANDARD_CLASSES.map((rate) => ({ rate, ...(classMap.get(rate) || EMPTY_CLASS) }));
+  for (const [rate, g] of [...classMap.entries()]
+    .filter(([r]) => !STANDARD_CLASSES.includes(r))
+    .sort((a, b) => a[0] - b[0])) {
+    classRows.push({ rate, ...g });
+  }
 
-  const colCount = isIgst ? 12 : 14; // 10 base columns + 2 (IGST) or 2x2 (CGST/SGST)
+  const chargesAmt = r2(sum.additionalCharges);
+  const roundOffAmt = r2(sum.roundOff);
+
+  // filler keeps the items box tall like the reference (page-filling layout)
+  const fillerH = Math.max(10, 118 - (bill.items || []).length * 7);
 %>
 
-<div class="invoice-a4 mx-auto w-full max-w-[210mm] bg-white px-[6mm] py-[5mm] text-[11px] leading-tight text-black shadow-lg print:shadow-none">
+<div class="invoice-a4 relative mx-auto w-full max-w-[210mm] bg-white px-[5mm] py-[4mm] text-[10px] leading-tight text-black shadow-lg print:shadow-none">
 
-  <!-- Title -->
-  <h2 class="text-center text-[15px] font-bold uppercase tracking-wide"><%= bill.invoiceType %></h2>
-
-  <!-- ===== 3-column header ===== -->
-  <table class="mt-1 w-full border-collapse border border-black text-[11px]">
+  <!-- ===== header: shop | title + logo | party ===== -->
+  <table class="w-full table-fixed border-collapse border border-black text-[10px]">
     <tr>
-      <!-- shop -->
-      <td class="w-[38%] border-r border-black px-2 py-1.5 align-top">
-        <p class="text-[15px] font-bold leading-tight"><%= s.businessName %></p>
-        <% if (addrLine) { %><p class="mt-0.5"><%= addrLine %><%= s.phone ? ' , Ph : ' + s.phone : '' %></p><% } %>
-        <p class="mt-3 text-[10.5px]"><% if (s.drugLicenseNo) { %>D.L.No.: <%= s.drugLicenseNo %><% } %></p>
-        <p class="text-[10.5px]">
-          <% if (s.gstin) { %>GSTIN: <%= s.gstin %><% } %>
-          <% if (s.pan) { %> &nbsp;PAN : <%= s.pan %><% } %>
-        </p>
+      <td class="w-[36%] border-r border-black px-1.5 py-1 align-top">
+        <p class="text-[13px] font-bold uppercase leading-tight"><%= s.businessName %></p>
+        <% addrLines.forEach(function (l) { %><p class="text-[8.5px] leading-snug"><%= l %></p><% }) %>
+        <% if (shopPhones) { %><p class="text-[8.5px] font-semibold">Phone : <%= shopPhones %></p><% } %>
+        <% if (s.gstin) { %><p class="text-[8.5px]">GSTIN : <%= s.gstin %></p><% } %>
+        <% if (s.pan) { %><p class="text-[8.5px]">PAN : <%= s.pan %></p><% } %>
+        <% if (s.drugLicenseNo) { %><p class="text-[8.5px]">DL No. : <%= s.drugLicenseNo %></p><% } %>
       </td>
-      <!-- invoice meta -->
-      <td class="w-[27%] border-r border-black px-2 py-1.5 align-top">
-        <p class="text-[12.5px] font-bold">Invoice No : <%= bill.invoiceNumber %></p>
-        <p>Date : <%= dateStr %></p>
-        <p>Time : <%= bill.invoiceTime %></p>
-        <p>User : <%= bill.userName || '' %></p>
+      <td class="w-[28%] border-r border-black px-1 py-1 text-center align-top">
+        <p class="text-[13px] font-bold tracking-wide"><%= (bill.invoiceType || 'TAX INVOICE').toUpperCase() %></p>
+        <% if (s.logoDataUrl) { %><img src="<%= s.logoDataUrl %>" alt="" class="mx-auto mt-1 h-[13mm] object-contain"><% } %>
       </td>
-      <!-- party -->
-      <td class="w-[35%] px-2 py-1.5 align-top">
-        <p>PARTY NAME : <span class="font-semibold"><%= c.name %></span></p>
-        <% if (c.address) { %><p>Address : <%= c.address %></p><% } %>
-        <% if (c.doctorName) { %><p>Doctor&nbsp;&nbsp;: <%= c.doctorName %></p><% } %>
-        <% if (c.gstin) { %><p>GSTIN&nbsp;&nbsp;&nbsp;&nbsp;: <%= c.gstin %></p><% } %>
+      <td class="w-[36%] px-1.5 py-1 align-top text-[8.5px]">
+        <p class="text-[9px]">Party Name : <span class="font-bold"><%= c.name %></span></p>
+        <% if (c.address) { %><p class="leading-snug"><%= c.address %></p><% } %>
+        <% if (c.phone) { %><p>PHONE : <%= c.phone %></p><% } %>
+        <% if (c.doctorName) { %><p>Doctor : <%= c.doctorName %></p><% } %>
+        <% if (c.gstin) { %><p>GST No : <%= c.gstin %></p><% } %>
       </td>
     </tr>
   </table>
 
-  <!-- ===== Items table ===== -->
-  <table class="w-full border-collapse border border-black text-[10.5px]">
+  <!-- ===== invoice meta strip ===== -->
+  <table class="mt-1 w-full table-fixed border-collapse border border-black text-[9px]">
+    <tr class="align-top text-left">
+      <td class="w-[14%] border-r border-black px-1 py-0.5">Invoice No<div class="font-bold"><%= bill.invoiceNumber %></div></td>
+      <td class="w-[11%] border-r border-black px-1 py-0.5">Invoice Date<div class="font-bold"><%= dateStr %></div></td>
+      <td class="w-[11%] border-r border-black px-1 py-0.5">Due Date<div class="font-bold"><%= dueDateStr %></div></td>
+      <td class="w-[11%] border-r border-black px-1 py-0.5">Order No.<div class="font-bold">&nbsp;</div></td>
+      <td class="w-[11%] border-r border-black px-1 py-0.5">Order Date<div class="font-bold">&nbsp;</div></td>
+      <td class="w-[14%] border-r border-black px-1 py-0.5">B.R./L.R. Date<div class="font-bold"><%= dateStr %></div></td>
+      <td class="w-[14%] border-r border-black px-1 py-0.5">Cases<div class="font-bold">&nbsp;</div></td>
+      <td class="px-1 py-0.5">Transport<div class="font-bold">&nbsp;</div></td>
+    </tr>
+  </table>
+
+  <!-- ===== items table ===== -->
+  <table class="mt-1 w-full table-fixed border-collapse border border-black text-[8.5px]">
     <thead>
-      <tr class="text-center align-middle">
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[6%]">Com</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[7%]">HSN No</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[7.5%]">Qty x Unit</th>
-        <th rowspan="2" class="border border-black px-1 py-1 font-normal text-left w-[18%]">Product Name</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[8%]">Batch</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[5.5%]">Exp</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[6%]">M.R.P.</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[6%]">Rate</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[5%]">Disc</th>
-        <th rowspan="2" class="border border-black px-0.5 py-1 font-normal w-[7.5%]">Taxable</th>
+      <tr class="text-center align-middle leading-tight">
+        <th class="w-[3.5%] border border-black px-0.5 py-1 font-normal">S.No</th>
+        <th class="w-[5%] border border-black px-0.5 py-1 font-normal">Qty</th>
+        <th class="w-[7%] border border-black px-0.5 py-1 font-normal">Mfr</th>
+        <th class="w-[7%] border border-black px-0.5 py-1 font-normal">Pack</th>
+        <th class="w-[14.5%] border border-black px-0.5 py-1 text-left font-normal">Product Name</th>
+        <th class="w-[7%] border border-black px-0.5 py-1 font-normal">Batch</th>
+        <th class="w-[4.5%] border border-black px-0.5 py-1 font-normal">Exp</th>
+        <th class="w-[6.5%] border border-black px-0.5 py-1 font-normal">HSN</th>
+        <th class="w-[6%] border border-black px-0.5 py-1 font-normal">MRP</th>
+        <th class="w-[6%] border border-black px-0.5 py-1 font-normal">P.T.S</th>
+        <th class="w-[6%] border border-black px-0.5 py-1 font-normal">P.T.R</th>
+        <th class="w-[4%] border border-black px-0.5 py-1 font-normal">Disc.</th>
         <% if (isIgst) { %>
-          <th colspan="2" class="border border-black px-0.5 py-0.5 font-normal">% IGST Amt</th>
+          <th class="w-[4.5%] border border-black px-0.5 py-1 font-normal">IGST %</th>
+          <th class="w-[4.5%] border border-black px-0.5 py-1 font-normal">IGST Amt</th>
         <% } else { %>
-          <th colspan="2" class="border border-black px-0.5 py-0.5 font-normal">% CGST Amt</th>
-          <th colspan="2" class="border border-black px-0.5 py-0.5 font-normal">% SGST Amt</th>
+          <th class="w-[4.5%] border border-black px-0.5 py-1 font-normal">SGST</th>
+          <th class="w-[4.5%] border border-black px-0.5 py-1 font-normal">CGST</th>
         <% } %>
-      </tr>
-      <tr class="text-center">
-        <% if (isIgst) { %>
-          <th class="border border-black px-0.5 py-0.5 font-normal w-[4%]">%</th>
-          <th class="border border-black px-0.5 py-0.5 font-normal w-[8%]">Amt</th>
-        <% } else { %>
-          <th class="border border-black px-0.5 py-0.5 font-normal w-[3%]">%</th>
-          <th class="border border-black px-0.5 py-0.5 font-normal w-[5%]">Amt</th>
-          <th class="border border-black px-0.5 py-0.5 font-normal w-[3%]">%</th>
-          <th class="border border-black px-0.5 py-0.5 font-normal w-[5%]">Amt</th>
-        <% } %>
+        <th class="w-[6.5%] border border-black px-0.5 py-1 font-normal">Amount</th>
+        <th class="w-[7.5%] border border-black px-0.5 py-1 font-normal">Net Amount</th>
       </tr>
     </thead>
-    <tbody class="align-top">
-      <% bill.items.forEach(function (it) { %>
-        <tr class="align-top">
-          <td class="border border-black px-0.5 py-1 text-center text-[9px] leading-tight">
-            <div class="line-clamp-2 [overflow-wrap:anywhere]"><%= it.composition || '' %></div>
-          </td>
-          <td class="border border-black px-0.5 py-1 text-center"><%= it.hsnCode || '' %></td>
-          <td class="border border-black px-0.5 py-1 text-center"><%= it.quantity %>x<%= (it.unit || '').toUpperCase() %></td>
-          <td class="border border-black px-1 py-1"><%= it.productName %></td>
+    <tbody>
+      <% (bill.items || []).forEach(function (it, idx) { %>
+        <tr class="align-middle">
+          <td class="border border-black px-0.5 py-1 text-center"><%= idx + 1 %></td>
+          <td class="border border-black px-0.5 py-1 text-center"><%= qtyStr(it.quantity) %></td>
+          <td class="border border-black px-0.5 py-1 text-center leading-tight"><%= it.manufacturer || '' %></td>
+          <td class="border border-black px-0.5 py-1 text-center leading-tight"><%= packOf(it) %></td>
+          <td class="border border-black px-0.5 py-1 leading-tight"><%= it.productName %></td>
           <td class="border border-black px-0.5 py-1 text-center"><%= it.batchNumber || '' %></td>
           <td class="border border-black px-0.5 py-1 text-center"><%= it.expiryDate || '' %></td>
+          <td class="border border-black px-0.5 py-1 text-center"><%= it.hsnCode || '' %></td>
           <td class="border border-black px-0.5 py-1 text-right"><%= it.mrp ? inr(it.mrp) : '' %></td>
           <td class="border border-black px-0.5 py-1 text-right"><%= inr(it.rate) %></td>
-          <td class="border border-black px-0.5 py-1 text-center"><%= it.discountValue ? (it.discountType === 'percent' ? it.discountValue : inr(it.discountValue)) : '' %></td>
-          <td class="border border-black px-0.5 py-1 text-right"><%= inr(it.taxableAmount) %></td>
+          <td class="border border-black px-0.5 py-1 text-right"><%= inr(ptrOf(it)) %></td>
+          <td class="border border-black px-0.5 py-1 text-center"><%= inr(it.discountValue || 0) %></td>
           <% if (isIgst) { %>
-            <td class="border border-black px-0.5 py-1 text-right"><%= it.gstRate %></td>
+            <td class="border border-black px-0.5 py-1 text-right"><%= Number(it.gstRate || 0).toFixed(2) %></td>
             <td class="border border-black px-0.5 py-1 text-right"><%= inr(it.igstAmount) %></td>
           <% } else { %>
-            <td class="border border-black px-0.5 py-1 text-right"><%= it.gstRate / 2 %></td>
-            <td class="border border-black px-0.5 py-1 text-right"><%= inr(it.cgstAmount) %></td>
-            <td class="border border-black px-0.5 py-1 text-right"><%= it.gstRate / 2 %></td>
-            <td class="border border-black px-0.5 py-1 text-right"><%= inr(it.sgstAmount) %></td>
+            <td class="border border-black px-0.5 py-1 text-right"><%= (Number(it.gstRate || 0) / 2).toFixed(2) %></td>
+            <td class="border border-black px-0.5 py-1 text-right"><%= (Number(it.gstRate || 0) / 2).toFixed(2) %></td>
           <% } %>
+          <td class="border border-black px-0.5 py-1 text-right"><%= inr(it.taxableAmount) %></td>
+          <td class="border border-black px-0.5 py-1 text-right"><%= inr(it.lineTotal) %></td>
         </tr>
       <% }) %>
-      <!-- page-filling spacer, exactly like the sample's tall items box -->
-      <tr aria-hidden="true"><td colspan="<%= colCount %>" class="border border-black" style="height: <%= fillerH %>mm"></td></tr>
-      <!-- Remark + column totals -->
-      <tr>
-        <td colspan="9" class="border border-black px-1.5 py-1 align-middle">
-          <span class="text-[12px] font-bold">Remark :</span>
-          <% if (bill.notes) { %><span class="ml-2"><%= bill.notes %></span><% } %>
-        </td>
-        <td class="border border-black px-0.5 py-1 text-center font-semibold"><%= inr(gross) %></td>
-        <% if (!isIgst) { %>
-          <td colspan="2" class="border border-black px-0.5 py-1 text-center font-semibold"><%= inr(sum.totalCgst) %></td>
-          <td colspan="2" class="border border-black px-0.5 py-1 text-center font-semibold"><%= inr(sum.totalSgst) %></td>
-        <% } else { %>
-          <td colspan="2" class="border border-black px-0.5 py-1 text-center font-semibold"><%= inr(sum.totalIgst) %></td>
-        <% } %>
-      </tr>
+      <!-- page-filling spacer, like the reference's tall items box -->
+      <tr aria-hidden="true"><td colspan="16" class="border border-black" style="height: <%= fillerH %>mm"></td></tr>
     </tbody>
   </table>
 
-  <!-- ===== Footer band ===== -->
-  <table class="w-full border-collapse border border-black text-[11px]">
-    <tr>
-      <td class="w-[42%] border-r border-black px-2 py-1.5 align-top">
-        <p><%= s.thankYouText || 'Get well soon...' %></p>
-        <p class="mt-2 text-[10px]"><%= bill.termsText || 'Subject To Jurisdiction Only.&nbsp;&nbsp;E. & O.E.' %></p>
+  <!-- ===== totals band: GST class summary | item counts | payable box ===== -->
+  <table class="mt-1 w-full table-fixed border-collapse border border-black text-[9px]">
+    <tr class="align-top">
+      <td class="w-[54%] border-r border-black align-top">
+        <table class="w-full border-collapse text-center text-[8.5px]">
+          <tr>
+            <th class="border border-black px-0.5 py-0.5 text-left font-bold">CLASS</th>
+            <th class="border border-black px-0.5 py-0.5 font-bold">TOTAL</th>
+            <th class="border border-black px-0.5 py-0.5 font-bold">SCHEME</th>
+            <th class="border border-black px-0.5 py-0.5 font-bold">DISCOUNT</th>
+            <% if (isIgst) { %>
+              <th class="border border-black px-0.5 py-0.5 font-bold" colspan="2">IGST</th>
+            <% } else { %>
+              <th class="border border-black px-0.5 py-0.5 font-bold">SGST</th>
+              <th class="border border-black px-0.5 py-0.5 font-bold">CGST</th>
+            <% } %>
+            <th class="border border-black px-0.5 py-0.5 font-bold">TOTAL GST</th>
+          </tr>
+          <% classRows.forEach(function (g) { const gst = isIgst ? g.igst : r2(g.sgst + g.cgst); %>
+            <tr>
+              <td class="whitespace-nowrap border border-black px-0.5 py-0.5 text-left">GST <%= Number(g.rate).toFixed(2) %>%</td>
+              <td class="border border-black px-0.5 py-0.5"><%= inr(g.taxable) %></td>
+              <td class="border border-black px-0.5 py-0.5">0.00</td>
+              <td class="border border-black px-0.5 py-0.5"><%= inr(g.discount) %></td>
+              <% if (isIgst) { %>
+                <td colspan="2" class="border border-black px-0.5 py-0.5"><%= inr(g.igst) %></td>
+              <% } else { %>
+                <td class="border border-black px-0.5 py-0.5"><%= inr(g.sgst) %></td>
+                <td class="border border-black px-0.5 py-0.5"><%= inr(g.cgst) %></td>
+              <% } %>
+              <td class="border border-black px-0.5 py-0.5"><%= inr(gst) %></td>
+            </tr>
+          <% }) %>
+          <tr class="font-bold">
+            <td class="border border-black px-0.5 py-0.5 text-left">TOTAL</td>
+            <td class="border border-black px-0.5 py-0.5"><%= inr(sum.totalTaxable) %></td>
+            <td class="border border-black px-0.5 py-0.5">0.00</td>
+            <td class="border border-black px-0.5 py-0.5"><%= inr(sum.totalDiscount) %></td>
+            <% if (isIgst) { %>
+              <td colspan="2" class="border border-black px-0.5 py-0.5"><%= inr(sum.totalIgst) %></td>
+            <% } else { %>
+              <td class="border border-black px-0.5 py-0.5"><%= inr(sum.totalSgst) %></td>
+              <td class="border border-black px-0.5 py-0.5"><%= inr(sum.totalCgst) %></td>
+            <% } %>
+            <td class="border border-black px-0.5 py-0.5"><%= inr(sum.totalTax) %></td>
+          </tr>
+        </table>
       </td>
-      <td class="w-[28%] border-r border-black px-2 py-1.5 text-center align-top">
-        <p class="font-bold">For <%= s.businessName %></p>
-        <p class="mt-4 text-[10px]">Pharmacist</p>
+      <td class="w-[17%] border-r border-black px-1.5 py-1 align-top">
+        <p>Total Items :- <span class="font-bold"><%= (bill.items || []).length %></span></p>
+        <p>Total Qty&nbsp;&nbsp;:- <span class="font-bold"><%= qtyStr(sum.totalQuantity) %></span></p>
       </td>
-      <td class="w-[30%] px-2 py-1.5 align-top">
-        <table class="w-full text-[11.5px]">
-          <tr><td>GROSS</td><td class="text-right"><%= inr(gross) %></td></tr>
-          <tr><td>ADD</td><td class="text-right"><%= inr(addAmt) %></td></tr>
-          <tr><td>LESS</td><td class="text-right"><%= inr(lessAmt) %></td></tr>
+      <td class="align-top">
+        <table class="w-full border-collapse text-[9px]">
+          <tr>
+            <td class="border-b border-black px-1 py-0.5 font-bold">TOTAL</td>
+            <td class="border-b border-black px-1 py-0.5 text-right font-bold"><%= inr(sum.totalTaxable) %></td>
+          </tr>
+          <tr>
+            <td class="border-b border-black px-1 py-0.5">DIS.AMT.</td>
+            <td class="border-b border-black px-1 py-0.5 text-right"><%= inr(sum.totalDiscount) %></td>
+          </tr>
+          <% if (isIgst) { %>
+            <tr>
+              <td class="border-b border-black px-1 py-0.5">IGST PAYBLE</td>
+              <td class="border-b border-black px-1 py-0.5 text-right"><%= inr(sum.totalIgst) %></td>
+            </tr>
+          <% } else { %>
+            <tr>
+              <td class="border-b border-black px-1 py-0.5">SGST PAYBLE</td>
+              <td class="border-b border-black px-1 py-0.5 text-right"><%= inr(sum.totalSgst) %></td>
+            </tr>
+            <tr>
+              <td class="border-b border-black px-1 py-0.5">CGST PAYBLE</td>
+              <td class="border-b border-black px-1 py-0.5 text-right"><%= inr(sum.totalCgst) %></td>
+            </tr>
+          <% } %>
+          <% if (chargesAmt) { %>
+            <tr>
+              <td class="border-b border-black px-1 py-0.5">OTHER CHGS.</td>
+              <td class="border-b border-black px-1 py-0.5 text-right"><%= inr(chargesAmt) %></td>
+            </tr>
+          <% } %>
+          <% if (roundOffAmt) { %>
+            <tr>
+              <td class="border-b border-black px-1 py-0.5">ROUND OFF</td>
+              <td class="border-b border-black px-1 py-0.5 text-right"><%= inr(roundOffAmt) %></td>
+            </tr>
+          <% } %>
+          <tr>
+            <td class="px-1 py-0.5">CR/DR NOTE</td>
+            <td class="px-1 py-0.5 text-right">0.00</td>
+          </tr>
         </table>
       </td>
     </tr>
-    <tr>
-      <td colspan="2" class="border-r border-t border-black px-2 py-1 text-[11.5px] font-semibold"><%= wordsLine %></td>
-      <td class="border-t border-black px-2 py-1">
-        <div class="flex items-center justify-between">
-          <span class="text-[12px] font-bold">NET AMT</span>
-          <span class="text-[13px] font-bold"><%= inr(sum.netAmount) %></span>
+  </table>
+
+  <!-- ===== words + Grand Total ===== -->
+  <table class="mt-1 w-full border-collapse text-[10px]">
+    <tr class="align-top">
+      <td class="w-[52%] px-1 py-1">
+        <p class="font-semibold"><%= wordsLine %></p>
+        <% if (bill.notes) { %><p class="mt-0.5 text-[8.5px]">Note : <%= bill.notes %></p><% } %>
+      </td>
+      <td class="w-[48%]">
+        <div class="ml-auto flex w-[75%] items-center justify-between rounded-sm bg-slate-200 px-3 py-1.5 ring-1 ring-slate-400">
+          <span class="text-[12px] font-bold text-slate-700">Grand Total</span>
+          <span class="text-[15px] font-black"><%= inr(sum.netAmount) %></span>
         </div>
       </td>
     </tr>
   </table>
 
-  <!-- dashed bottom rule -->
-  <div class="mt-1 border-b border-dashed border-black"></div>
+  <!-- ===== footer: bank details | authorised signatory ===== -->
+  <table class="mt-2 w-full border-collapse text-[9px]">
+    <tr class="align-top">
+      <td class="w-[58%]">
+        <p class="text-[9.5px] font-bold italic underline">Bank Details</p>
+        <% if (s.bankName || s.bankAccountNo || s.bankIfsc || s.bankBranch) { %>
+          <table class="mt-0.5 border-collapse">
+            <tr>
+              <td class="pr-4">Bank Name : <span class="font-semibold"><%= s.bankName %></span></td>
+              <td>A/C No : <span class="font-semibold"><%= s.bankAccountNo %></span></td>
+            </tr>
+            <tr>
+              <td class="pr-4">IFSC CODE : <span class="font-semibold"><%= s.bankIfsc %></span></td>
+              <td>Branch : <span class="font-semibold"><%= s.bankBranch %></span></td>
+            </tr>
+          </table>
+        <% } %>
+        <p class="mt-1 text-[7.5px] text-slate-600"><%= bill.termsText || '' %></p>
+      </td>
+      <td class="w-[42%] text-center">
+        <p class="text-[10px] font-bold">FOR <%= (s.businessName || '').toUpperCase() %></p>
+        <div class="h-[9mm]"></div>
+        <p class="mx-auto w-44 border-t border-black pt-0.5 font-semibold">Authorised Signatory</p>
+      </td>
+    </tr>
+  </table>
 
   <% if (bill.status === 'cancelled') { %>
     <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
