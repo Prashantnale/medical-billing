@@ -50,8 +50,14 @@ const stats = asyncHandler(async (req, res) => {
 
 /** GET /api/bills/:id - full bill document. */
 const getById = asyncHandler(async (req, res) => {
-  const bill = await Bill.findById(req.params.id).lean();
+  const [bill, settings] = await Promise.all([
+    Bill.findById(req.params.id).lean(),
+    settingsService.getSettings(),
+  ]);
   if (!bill) throw new AppError('Bill not found', 404);
+  if (settings && typeof settings.logoDataUrl === 'string') {
+    bill.seller = { ...(bill.seller || {}), logoDataUrl: settings.logoDataUrl };
+  }
   res.json({ bill });
 });
 
@@ -64,8 +70,14 @@ const cancel = asyncHandler(async (req, res) => {
 /** GET /api/bills/:id/pdf - server-generated A4 PDF, always shown inline
  *  (opens in a new tab via the UI; never triggers a direct download). */
 const pdf = asyncHandler(async (req, res) => {
-  const bill = await Bill.findById(req.params.id).lean();
+  const [bill, settings] = await Promise.all([
+    Bill.findById(req.params.id).lean(),
+    settingsService.getSettings(),
+  ]);
   if (!bill) throw new AppError('Bill not found', 404);
+  if (settings && typeof settings.logoDataUrl === 'string') {
+    bill.seller = { ...(bill.seller || {}), logoDataUrl: settings.logoDataUrl };
+  }
 
   const filename = `${bill.invoiceNumber.replace(/[^\w.-]+/g, '_')}.pdf`;
   res.setHeader('Content-Type', 'application/pdf');

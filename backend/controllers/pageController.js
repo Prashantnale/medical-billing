@@ -70,8 +70,14 @@ const billsPage = asyncHandler(async (req, res) => {
 });
 
 const billViewPage = asyncHandler(async (req, res) => {
-  const bill = await Bill.findById(req.params.id).lean();
+  const [bill, settings] = await Promise.all([
+    Bill.findById(req.params.id).lean(),
+    settingsService.getSettings(),
+  ]);
   if (!bill) throw new AppError('Bill not found', 404);
+  if (settings && typeof settings.logoDataUrl === 'string') {
+    bill.seller = { ...(bill.seller || {}), logoDataUrl: settings.logoDataUrl };
+  }
   res.render('pages/bill-view', await viewContext(req, { title: `Bill ${bill.invoiceNumber}`, path: '/bills', bill }));
 });
 

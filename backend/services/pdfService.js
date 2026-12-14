@@ -122,6 +122,29 @@ function buildInvoicePdf(bill) {
     doc.moveTo(x1, y1).lineTo(x2, y2).lineWidth(w).strokeColor('#000000').stroke();
   };
 
+  let logoBuf = null;
+  if (s.logoDataUrl && /^data:image\/(png|jpe?g);base64,/.test(s.logoDataUrl)) {
+    try {
+      logoBuf = Buffer.from(s.logoDataUrl.split(',')[1], 'base64');
+    } catch { logoBuf = null; }
+  }
+
+  const drawLogoWatermark = () => {
+    if (!logoBuf) return;
+    try {
+      const wmSize = 190;
+      doc.save()
+        .opacity(0.08)
+        .image(logoBuf, (PAGE.width - wmSize) / 2, (PAGE.height - wmSize) / 2, {
+          fit: [wmSize, wmSize],
+          align: 'center',
+          valign: 'center',
+        })
+        .restore();
+    } catch { /* a broken logo must never break the invoice */ }
+  };
+
+  drawLogoWatermark();
   let y = MX;
 
   /* ================= header band: shop | title+logo | party ================= */
@@ -171,10 +194,9 @@ function buildInvoicePdf(bill) {
   // title + logo
   doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#000000')
     .text((bill.invoiceType || 'TAX INVOICE').toUpperCase(), col2X + 4, y + 5, { width: col2W - 8, align: 'center' });
-  if (s.logoDataUrl && /^data:image\/(png|jpe?g);base64,/.test(s.logoDataUrl)) {
+  if (logoBuf) {
     try {
-      const buf = Buffer.from(s.logoDataUrl.split(',')[1], 'base64');
-      doc.image(buf, col2X + (col2W - 34) / 2, y + 20, { fit: [34, 34] });
+      doc.image(logoBuf, col2X + (col2W - 34) / 2, y + 20, { fit: [34, 34] });
     } catch { /* a broken logo must never break the invoice */ }
   }
 
@@ -321,6 +343,7 @@ function buildInvoicePdf(bill) {
   (bill.items || []).forEach((it, idx) => {
     if (y + MIN_ROW_H > MAXY) {
       doc.addPage();
+      drawLogoWatermark();
       y = MX;
       drawTableHeader();
     }
@@ -343,6 +366,7 @@ function buildInvoicePdf(bill) {
   // move to a fresh page if the whole band + words + footer cannot fit
   if (y + BELOW_H > MAXY) {
     doc.addPage();
+    drawLogoWatermark();
     y = MX;
   }
 

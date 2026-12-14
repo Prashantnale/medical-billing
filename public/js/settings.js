@@ -17,16 +17,40 @@
   logoInput.addEventListener('change', () => {
     const file = logoInput.files[0];
     if (!file) return;
-    if (file.size > 150 * 1024) {
-      toast('Logo too large. Please use an image under 150 KB.', 'error');
-      logoInput.value = '';
-      return;
-    }
     const reader = new FileReader();
     reader.onload = () => {
-      logoField.value = String(reader.result || '');
-      logoPreview.src = logoField.value;
-      toast('Logo loaded. Press "Save Settings" to apply.', 'info');
+      const raw = String(reader.result || '');
+      // Keep small PNG/JPEG as-is; convert WebP or large images to PNG/JPEG so PDF & bills always render it
+      if (/^data:image\/(png|jpe?g);base64,/.test(raw) && raw.length <= 200000) {
+        logoField.value = raw;
+        logoPreview.src = raw;
+        toast('Logo loaded. Press "Save Settings" to apply.', 'info');
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 320;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let out = canvas.toDataURL('image/png');
+        if (out.length > 200000) out = canvas.toDataURL('image/jpeg', 0.85);
+        if (out.length > 215000) {
+          toast('Logo too large even after compression. Please use a smaller image.', 'error');
+          logoInput.value = '';
+          return;
+        }
+        logoField.value = out;
+        logoPreview.src = out;
+        toast('Logo loaded. Press "Save Settings" to apply.', 'info');
+      };
+      img.onerror = () => toast('Could not decode the image file.', 'error');
+      img.src = raw;
     };
     reader.onerror = () => toast('Could not read the image file.', 'error');
     reader.readAsDataURL(file);

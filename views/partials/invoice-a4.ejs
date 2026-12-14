@@ -17,6 +17,7 @@
   const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
   const s = bill.seller || {};
+  const activeLogo = (typeof logoDataUrl !== 'undefined' && logoDataUrl) ? logoDataUrl : (s.logoDataUrl || '');
   const c = bill.customer || {};
   const sum = bill.summary || {};
   const isIgst = bill.taxSplit === 'igst';
@@ -76,8 +77,14 @@
 
 <div class="invoice-a4 relative mx-auto w-full max-w-[210mm] bg-white px-[5mm] py-[4mm] text-[10px] leading-tight text-black shadow-lg print:shadow-none">
 
+  <% if (activeLogo) { %>
+    <div class="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden">
+      <img src="<%= activeLogo %>" alt="" class="h-[68mm] w-[68mm] select-none object-contain opacity-[0.08]">
+    </div>
+  <% } %>
+
   <!-- ===== header: shop | title + logo | party ===== -->
-  <table class="w-full table-fixed border-collapse border border-black text-[10px]">
+  <table class="relative z-10 w-full table-fixed border-collapse border border-black text-[10px]">
     <tr>
       <td class="w-[36%] border-r border-black px-1.5 py-1 align-top">
         <p class="text-[13px] font-bold uppercase leading-tight"><%= s.businessName %></p>
@@ -89,7 +96,7 @@
       </td>
       <td class="w-[28%] border-r border-black px-1 py-1 text-center align-top">
         <p class="text-[13px] font-bold tracking-wide"><%= (bill.invoiceType || 'TAX INVOICE').toUpperCase() %></p>
-        <% if (s.logoDataUrl) { %><img src="<%= s.logoDataUrl %>" alt="" class="mx-auto mt-1 h-[13mm] object-contain"><% } %>
+        <% if (activeLogo) { %><img src="<%= activeLogo %>" alt="" class="mx-auto mt-1 h-[13mm] object-contain"><% } %>
       </td>
       <td class="w-[36%] px-1.5 py-1 align-top text-[8.5px]">
         <p class="text-[9px]">Party Name : <span class="font-bold"><%= c.name %></span></p>
